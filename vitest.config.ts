@@ -3,6 +3,17 @@ import { coverageConfigDefaults, defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    // Restore every vi.spyOn/vi.fn to its pre-test state before each test, so a
+    // test that spies on a shared global (e.g. console.error) and doesn't
+    // hand-call mockRestore() can't leave that global mocked for the next test.
+    // Vitest 3 happened to keep such suites green; Vitest 4 reinstalls a spy
+    // over an already-spied method such that the later spy double-counts the
+    // same call (immersion-runtime.test.ts's per-stage degrade-log counts),
+    // so the clean-slate-per-test isolation every suite here was written
+    // against is now made explicit rather than relied upon as a default. Mocks
+    // configured in a beforeEach (the pattern this repo uses) are re-applied
+    // after this restore runs, so their implementations are unaffected.
+    restoreMocks: true,
     // ci.yml sets COVERAGE_LEG to 'true' on the one leg whose reports go to
     // Codecov, and that leg writes JUnit test results too. CI runs Vitest
     // through npm run verify, where no flag on the step reaches it.

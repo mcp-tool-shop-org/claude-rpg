@@ -3,6 +3,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v1.2.3) — must already be pushed'
+        required: true
 
 permissions:
   contents: write       # for GitHub Release creation
@@ -22,6 +27,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Setup Node
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
@@ -45,11 +51,24 @@ jobs:
           echo "$SANDBOX/node_modules/.bin" >> "$GITHUB_PATH"
           "$SANDBOX/node_modules/.bin/npm" --version
 
+      - name: Resolve tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
       - name: Verify tag matches package.json version
+        env:
+          RESOLVED_TAG: ${{ steps.tag.outputs.tag }}
+          RESOLVED_VERSION: ${{ steps.tag.outputs.version }}
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          echo "Tag: ${GITHUB_REF_NAME} → ${TAG_VERSION}"
+          TAG_VERSION="${RESOLVED_VERSION}"
+          echo "Tag: ${RESOLVED_TAG} → ${TAG_VERSION}"
           echo "Package: ${PKG_VERSION}"
           if [ "${PKG_VERSION}" != "${TAG_VERSION}" ]; then
             echo "::error::Tag ${TAG_VERSION} does not match package.json version ${PKG_VERSION}"
@@ -72,8 +91,10 @@ jobs:
         run: npm publish --provenance --access public
 
       - name: Extract CHANGELOG section for release notes
+        env:
+          RESOLVED_VERSION: ${{ steps.tag.outputs.version }}
         run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TAG_VERSION="${RESOLVED_VERSION}"
           awk -v ver="$TAG_VERSION" '
             $0 ~ "^## \\[" ver "\\]" { grab=1; next }
             grab && /^## \[/ { exit }
@@ -86,8 +107,9 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "claude-rpg ${GITHUB_REF_NAME}" \
+          gh release create "${RELEASE_TAG}" \
+            --title "claude-rpg ${RELEASE_TAG}" \
             --notes-file release-notes.md \
             --verify-tag

@@ -53,16 +53,22 @@ jobs:
 
       - name: Resolve tag
         id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="${INPUT_TAG:-$REF_NAME}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Verify tag matches package.json version
+        env:
+          RESOLVED_TAG: ${{ steps.tag.outputs.tag }}
+          RESOLVED_VERSION: ${{ steps.tag.outputs.version }}
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
-          TAG_VERSION="${{ steps.tag.outputs.version }}"
-          echo "Tag: ${{ steps.tag.outputs.tag }} → ${TAG_VERSION}"
+          TAG_VERSION="${RESOLVED_VERSION}"
+          echo "Tag: ${RESOLVED_TAG} → ${TAG_VERSION}"
           echo "Package: ${PKG_VERSION}"
           if [ "${PKG_VERSION}" != "${TAG_VERSION}" ]; then
             echo "::error::Tag ${TAG_VERSION} does not match package.json version ${PKG_VERSION}"
@@ -85,8 +91,10 @@ jobs:
         run: npm publish --provenance --access public
 
       - name: Extract CHANGELOG section for release notes
+        env:
+          RESOLVED_VERSION: ${{ steps.tag.outputs.version }}
         run: |
-          TAG_VERSION="${{ steps.tag.outputs.version }}"
+          TAG_VERSION="${RESOLVED_VERSION}"
           awk -v ver="$TAG_VERSION" '
             $0 ~ "^## \\[" ver "\\]" { grab=1; next }
             grab && /^## \[/ { exit }
@@ -99,8 +107,9 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          gh release create "${{ steps.tag.outputs.tag }}" \
-            --title "claude-rpg ${{ steps.tag.outputs.tag }}" \
+          gh release create "${RELEASE_TAG}" \
+            --title "claude-rpg ${RELEASE_TAG}" \
             --notes-file release-notes.md \
             --verify-tag

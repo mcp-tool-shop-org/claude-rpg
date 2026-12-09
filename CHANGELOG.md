@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.2] - 2026-12-08
+
+### Security
+
+- **OpenSSF Scorecard & Best Practices hardening:** Added OpenSSF Scorecard workflow, Dependabot configuration, SLSA build provenance (`actions/attest-build-provenance`), Sigstore bundle staging, and SHA-pinned GitHub Actions across CI, Pages, and Release workflows.
+- **Supply-chain & dependency fixes:** Upgraded `vitest` and `@vitest/coverage-v8` to `^4.1.12` to clear `tinypool` critical advisories, cleared `HIGH` npm advisories in `site/` (`devalue`, `brace-expansion`, `cross-spawn`, `source-map-js`, `vite`), and added `fast-check` property-based fuzzing (`test/fuzz/invariants.fuzz.test.ts`).
+- **Release & CI hardening:** Updated `release.yml` for Node 26 OIDC Trusted Publishing with draft immutable release staging, safe `workflow_dispatch` tag env handling, and Atlas 1.28.0 pin.
+
 ## [2.0.1] - 2026-11-19
 
 ### Fixed
